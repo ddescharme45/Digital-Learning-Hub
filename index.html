@@ -129,7 +129,7 @@
             transition: width 0.5s;
         }
 
-        /* Proxy Modal (The Hidden Feature) */
+        /* Proxy Modal */
         .modal-overlay {
             position: fixed;
             top: 0;
@@ -146,12 +146,13 @@
         .modal {
             background: white;
             width: 90%;
-            max-width: 900px;
-            height: 80vh;
+            max-width: 1000px;
+            height: 85vh;
             border-radius: 12px;
             display: flex;
             flex-direction: column;
             overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
         }
 
         .modal-header {
@@ -160,19 +161,22 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            background: #f9f9f9;
         }
 
         .url-input-group {
             display: flex;
             gap: 10px;
+            flex: 1;
         }
 
         .url-input {
             padding: 8px 12px;
             border: 1px solid #ddd;
             border-radius: 6px;
-            width: 300px;
+            width: 100%;
             font-family: monospace;
+            font-size: 0.9rem;
         }
 
         .btn {
@@ -182,6 +186,11 @@
             border: none;
             border-radius: 6px;
             cursor: pointer;
+            font-weight: bold;
+        }
+
+        .btn:hover {
+            background: #357abd;
         }
 
         .close-btn {
@@ -189,13 +198,48 @@
             color: #999;
             font-size: 1.5rem;
             cursor: pointer;
+            border: none;
+            margin-left: 10px;
+        }
+
+        .close-btn:hover {
+            color: #333;
+        }
+
+        /* Proxy Content Area */
+        .proxy-container {
+            flex: 1;
+            position: relative;
+            background: white;
+            overflow: auto;
         }
 
         .proxy-frame {
-            flex: 1;
-            border: none;
             width: 100%;
-            background: white;
+            height: 100%;
+            border: none;
+            display: block;
+        }
+
+        .loading-indicator {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: var(--primary);
+            font-size: 1.2rem;
+            display: none;
+        }
+
+        .error-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #d9534f;
+            text-align: center;
+            display: none;
+            padding: 20px;
         }
 
         /* Footer */
@@ -282,7 +326,12 @@
                 </div>
                 <button class="close-btn" onclick="closeProxy()">&times;</button>
             </div>
-            <iframe id="proxyFrame" class="proxy-frame" src="about:blank"></iframe>
+            
+            <div class="proxy-container" id="proxyContainer">
+                <div class="loading-indicator" id="loader">Loading Lesson Content...</div>
+                <div class="error-message" id="errorMsg">Failed to load content. The site may block proxies.</div>
+                <!-- The iframe will be injected here -->
+            </div>
         </div>
     </div>
 
@@ -293,39 +342,63 @@
 
     <script>
         const modal = document.getElementById('proxyModal');
-        const frame = document.getElementById('proxyFrame');
+        const container = document.getElementById('proxyContainer');
+        const loader = document.getElementById('loader');
+        const errorMsg = document.getElementById('errorMsg');
         const urlInput = document.getElementById('targetUrl');
 
         // Open the proxy modal
         function openProxy(url) {
             urlInput.value = url;
             modal.style.display = 'flex';
-            loadProxy();
+            // Clear previous content
+            container.innerHTML = '';
+            container.appendChild(loader);
+            container.appendChild(errorMsg);
+            loader.style.display = 'block';
+            errorMsg.style.display = 'none';
         }
 
         // Close the modal
         function closeProxy() {
             modal.style.display = 'none';
-            frame.src = 'about:blank';
+            // Clean up iframe to stop audio/video
+            const iframe = document.getElementById('proxyFrame');
+            if (iframe) iframe.remove();
         }
 
-        // Load the URL into the iframe
+        // Load the URL using a CORS Proxy
         function loadProxy() {
             let url = urlInput.value;
             if (!url.startsWith('http')) {
                 url = 'https://' + url;
             }
+
+            // Show loading state
+            loader.style.display = 'block';
+            errorMsg.style.display = 'none';
+
+            // Use allorigins.win as a proxy to fetch the HTML
+            const proxyUrl = `https://api.allorigins.win/embed?url=${encodeURIComponent(url)}`;
+
+            // Create a new iframe pointing to the proxy
+            const iframe = document.createElement('iframe');
+            iframe.id = 'proxyFrame';
+            iframe.className = 'proxy-frame';
+            iframe.src = proxyUrl;
             
-            // Note: Many sites block being loaded in iframes via X-Frame-Options.
-            // For a true proxy, you'd usually fetch the HTML and inject it.
-            // Here we use a simple iframe approach for demonstration.
-            // To make it more robust, you can use a public CORS proxy like api.allorigins.win
-            
-            // Example using a CORS proxy to bypass iframe restrictions for some sites:
-            // frame.src = `https://api.allorigins.win/embed?url=${encodeURIComponent(url)}`;
-            
-            // Standard iframe approach:
-            frame.src = url;
+            // Handle load errors
+            iframe.onerror = () => {
+                loader.style.display = 'none';
+                errorMsg.style.display = 'block';
+            };
+
+            // Remove loader/error message and add iframe
+            setTimeout(() => {
+                loader.style.display = 'none';
+                errorMsg.style.display = 'none';
+                container.appendChild(iframe);
+            }, 500); // Small delay to allow UI to update
         }
 
         // Close modal if clicking outside
